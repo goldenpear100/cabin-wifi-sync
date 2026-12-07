@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="icon" href="data:," /><title>控制台 · 客舱音视频同步播放</title>
+<link rel="stylesheet" href="/style.css" />
+</head>
+<body class="admin">
+  <header class="abar">
+    <div class="abrand">
+      <span class="logo">◉</span>
+      <div>
+        <h1>客舱音视频同步播放 · 控制台</h1>
+        <p>多终端帧级同步 · 语音广播 · 安全插播 · 同步误差实测</p>
+      </div>
+    </div>
+    <a class="btn ghost" href="/" target="_blank">打开终端窗口 ↗</a>
+  </header>
+
+  <section class="panel hero">
+    <div class="epsbox">
+      <div class="eplabel">终端间同步误差 ε</div>
+      <div class="epval" id="epsBig">–</div>
+      <div class="epjudge" id="epsJudge">至少需要 2 个终端</div>
+    </div>
+    <div class="heroSide">
+      <div class="row"><span>在线终端</span><b id="cnt">0</b></div>
+      <div class="row"><span>调度模式</span><b id="modeNow">到点才播</b></div>
+      <div class="row"><span>起播提前量</span><b id="leadNow">3.0 s</b></div>
+      <div class="row"><span>模拟网络抖动</span><b id="jitterNow">0 ms</b></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>1. 节目与起播</h2>
+    <div class="progrow">
+      <label for="prog">当前节目</label>
+      <select id="prog"></select>
+      <button class="btn ghost" id="rescan" title="重新扫描 media 目录">重新扫描媒体库</button>
+    </div>
+    <div class="btns">
+      <button class="btn primary" id="btnPlay">▶ 统一起播</button>
+      <button class="btn" id="btnStop">■ 停止</button>
+      <button class="btn danger" id="btnInsert">⚠ 安全视频插播</button>
+      <button class="btn danger" id="btnBcast">🔊 语音广播（6 s）</button>
+      <button class="btn ghost" id="btnResume">↺ 恢复</button>
+      <a class="btn ghost" id="btnReport" href="/api/report.md" target="_blank">↧ 导出实测报告</a>
+    </div>
+    <p class="tip">起播指令下发同一个绝对时刻 T0（当前 + 3 s）；所有终端到点同时开始呈现。</p>
+  </section>
+
+  <section class="panel">
+    <h2>2. 调度模式与网络条件</h2>
+    <div class="modes">
+      <label class="mode">
+        <input type="radio" name="mode" value="scheduled" checked />
+        <div><b>到点才播（推荐）</b><span>先缓冲，到同一个绝对时刻 T0 才呈现。网络抖动只影响缓冲深度。</span></div>
+      </label>
+      <label class="mode">
+        <input type="radio" name="mode" value="immediate" />
+        <div><b>收到就播（错误示范）</b><span>指令什么时候到就什么时候开始，延迟多少就错多少。</span></div>
+      </label>
+    </div>
+    <div class="jitter">
+      <label for="jitter">模拟无线抖动：<b id="jitterVal">0</b> ms</label>
+      <input type="range" id="jitter" min="0" max="800" step="20" value="0" />
+    </div>
+    <div class="btns">
+      <button class="btn primary" id="autoDemo">▶ 一键对比演示（约 25 s）</button>
+      <button class="btn ghost" id="open3">打开 3 个终端窗口</button>
+    </div>
+    <h3>对比结果</h3>
+    <table class="log">
+      <thead><tr><th>场景</th><th>同步误差（峰值 / 平均）</th><th>结论</th></tr></thead>
+      <tbody id="logBody"><tr><td colspan="3" class="empty">点“一键对比演示”，或手动切换模式后起播观察。</td></tr></tbody>
+    </table>
+  </section>
+
+  <section class="panel">
+    <h2>3. ε 随时间变化</h2>
+    <canvas id="chart" width="1100" height="220"></canvas>
+    <p class="tip">绿线 = 20 ms 判据（一帧 40 ms @25 fps，因此 0 ms 表示“同帧显示”，40 ms 表示“差一帧”）。</p>
+  </section>
+
+  <section class="panel">
+    <h2>4. 终端</h2>
+    <table class="tbl">
+      <thead>
+        <tr><th>终端</th><th>来源</th><th>时钟漂移</th><th>RTT</th><th>呈现相位</th><th>媒体时间</th><th>模式</th><th>操作</th></tr>
+      </thead>
+      <tbody id="clients"><tr><td colspan="8" class="empty">暂无终端，点右上角“打开终端窗口”。</td></tr></tbody>
+    </table>
+    <p class="tip">“+300ms 延迟”只惩罚该终端：到点才播时它仍会被拉回同一条时间轴；收到就播时它会明显落后。</p>
+  </section>
+
+  <script src="/admin.js"></script>
+</body>
+</html>

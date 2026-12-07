@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>客舱无线音视频同步播放系统 · 原型说明</title>
+<style>
+  :root {
+    --bg: #f6f8fc; --card: #fff; --line: #e2e8f4; --text: #1c2436; --muted: #5d6b83;
+    --blue: #2f6fd0; --green: #1d8f66; --amber: #b26a00; --red: #c0392b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.75 "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 30px 22px 90px; }
+  h1 { font-size: 25px; margin: 0 0 6px; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 24px; }
+  h2 { font-size: 17px; margin: 32px 0 10px; padding-left: 10px; border-left: 4px solid var(--blue); }
+  h3 { font-size: 15px; margin: 18px 0 6px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; margin: 12px 0; }
+  code { background: #eef2f9; padding: 1px 6px; border-radius: 5px; font-family: Consolas, monospace; font-size: 13.5px; }
+  pre { background: #10182b; color: #dbe6f7; padding: 12px 14px; border-radius: 10px;
+        overflow-x: auto; font-family: Consolas, monospace; font-size: 13px; line-height: 1.6; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 13px; }
+  ol, ul { padding-left: 22px; margin: 8px 0; }
+  li { margin: 4px 0; }
+  .tip { background: #eef7f2; border-left: 4px solid var(--green); padding: 10px 14px; border-radius: 8px; margin: 12px 0; }
+  .warn { background: #fdf3e6; border-left: 4px solid var(--amber); padding: 10px 14px; border-radius: 8px; margin: 12px 0; }
+  img { width: 100%; border: 1px solid var(--line); border-radius: 10px; margin: 8px 0; }
+  .muted { color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>客舱无线音视频同步播放系统</h1>
+  <div class="sub">原型说明 · 视频点播 / 直播式同步播放 / 语音广播 / 安全视频插播 / 同步误差实测</div>
+
+  <div class="card">
+    <b>一句话：</b>一台电脑当媒体服务器，手机 / 平板 / 其他电脑用浏览器打开它的网址，就各自成为一台终端；
+    在控制台点一次「统一起播」，所有终端在同一个绝对时刻开始播放同一帧，并把终端之间的同步误差测出来。
+  </div>
+
+  <h2>1. 怎么启动（30 秒）</h2>
+  <ol>
+    <li>双击 <code>启动服务.bat</code>（要停止用 <code>停止服务.bat</code>，要重启用 <code>重启服务.bat</code>）；</li>
+    <li>窗口里会打印两个地址，<b>这个窗口不能关</b>，关了服务就停了；</li>
+    <li>本机用浏览器打开 <code>http://127.0.0.1:8123/admin</code>（控制台）；</li>
+    <li>点「打开终端窗口」，或让别的设备访问窗口里打印的那个地址。</li>
+  </ol>
+  <pre>本机控制台：http://127.0.0.1:8123/admin
+
+【平板 / 手机访问用】http://192.168.1.23:8123/
+【同一 Wi-Fi 时用】  http://10.99.x.x:8123/</pre>
+
+  <h2>2. 让手机 / 平板接入</h2>
+  <ol>
+    <li>双击 <code>放行防火墙.bat</code>（UAC 点“是”），只放行 TCP 8123、仅限同一网段；</li>
+    <li>让平板和电脑连<b>同一个 Wi-Fi 或同一个热点</b>；</li>
+    <li>平板上用浏览器打开窗口里打印的 <b>192.168 或 10. 开头</b>的地址；</li>
+    <li>平板上点 <b>🔊 声音</b>，再点 <b>⛶ 全屏</b>。</li>
+  </ol>
+  <div class="warn">
+    <b>连不上时先跑一遍 <code>检查状态.bat</code></b>：它会打印“平板应该用哪个地址”，并显示服务是否在运行。
+    常见原因：地址用了 127.0.0.1（只能本机）、网段不对、或校园网/热点的“客户端隔离”。
+  </div>
+
+  <h2>3. 演示流程（约 5 分钟）</h2>
+  <table>
+    <tr><th>步骤</th><th>操作</th><th>说明</th></tr>
+    <tr><td>①</td><td>控制台选节目 → 点「▶ 统一起播」</td><td>所有终端显示的时间码完全一致</td></tr>
+    <tr><td>②</td><td>切「收到就播」→ 再起播</td><td>误差立刻变大，作为对照组</td></tr>
+    <tr><td>③</td><td>切回「到点才播」，抖动拉到 400 ms → 起播</td><td>误差仍然很小：同步与网络抖动无关</td></tr>
+    <tr><td>④</td><td>点「⚠ 安全视频插播」</td><td>所有终端在同一帧切入，播完自动回到原进度</td></tr>
+    <tr><td>⑤</td><td>点「🔊 语音广播」</td><td>同时出声、视频伴音被压低、结束后恢复</td></tr>
+    <tr><td>⑥</td><td>点「↧ 导出实测报告」</td><td>给出 ε 的平均 / P95 / 最大值与逐终端明细</td></tr>
+  </table>
+
+  <h3>界面</h3>
+  <img src="截图/ui-admin.png" alt="控制台" />
+  <p class="muted">控制台：节目、起播、插播、广播、两种调度模式对比、ε 曲线、终端列表（含“来源：本机/局域网”）</p>
+  <img src="截图/ui-player.png" alt="终端" />
+  <p class="muted">终端：节目画面 + 时钟偏差 / 往返时延 / 呈现相位 / 终端间帧差 / 媒体时间</p>
+
+  '<h2>4. 播放规则（插播 / 广播 / 声音）</h2>
+  <table>
+    <tr><th>操作</th><th>行为</th></tr>
+    <tr><td>点「安全视频插播」</td><td>原视频<b>暂停并冻结进度</b> → 只播放 <code>media\\inserts\\</code> 里的插播视频（时长=视频本身）→ 播完<b>回到原进度</b></td></tr>
+    <tr><td>点「语音广播」</td><td>原视频<b>暂停并冻结进度</b> → 只播放广播画面与语音（不会出现任何插播画面）→ 结束<b>回到原进度</b></td></tr>
+    <tr><td>插播中再点广播</td><td>插播立即取消（不续播、不排队），广播结束后回到原视频</td></tr>
+    <tr><td>广播中再点插播</td><td>直接忽略，控制台弹窗提示“语音广播进行中”</td></tr>
+    <tr><td>右上角 🔊 声音</td><td>进入页面默认开启；点击在<b>开 ⇄ 关</b>之间循环，图标与静音状态一致</td></tr>
+  </table>
+  <div class="tip">插播与广播互斥：不会同时出现，也不会拿其中一个当另一个的背景。</div>
+
+  <h2>5. 功能清单</h2>'
+  <table>
+    <tr><th>功能</th><th>实现方式</th></tr>
+    <tr><td>多终端同步播放</td><td>服务端下发统一绝对时刻 T0；终端先缓冲、到点才呈现；每帧按「现在 − T0」换算</td></tr>
+    <tr><td>点播 / 频道</td><td>媒体库里的 MP4 或内置测试信号，循环播放；终端可任意时刻加入并对齐</td></tr>
+    <tr><td>语音广播</td><td>绝对时刻触发，叠加广播层、压低（duck）视频伴音、浏览器语音朗读广播词</td></tr>
+    <tr><td>安全视频插播</td><td>绝对时刻触发，强制播放、不可跳过，播完自动回到原节目进度</td></tr>
+    <tr><td>同步误差实测</td><td>终端每 250 ms 上报「显示的媒体时间 + 上报时刻」，服务端外推到同一时刻取极差</td></tr>
+    <tr><td>实测报告</td><td>一键导出 Markdown：ε 的平均 / P95 / 最大值、逐终端 θ / RTT / 呈现偏差</td></tr>
+    <tr><td>网络条件模拟</td><td>全局抖动 0~800 ms、单终端追加延迟，用于验证“抗抖动”</td></tr>
+  </table>
+
+  <h2>6. 放自己的视频</h2>
+  <ol>
+    <li>节目视频放进 <code>media\programs\</code>（直接放 <code>media\</code> 根目录也一样）；</li>
+    <li><b>安全须知插播视频</b>放进 <code>media\inserts\</code>——点「安全视频插播」时播它，<b>时长等于视频本身长度</b>，播完自动回到原节目；</li>
+    <li>控制台点「重新扫描媒体库」→ 在「当前节目」下拉框选中 → 「统一起播」。</li>
+  </ol>
+  <div class="tip">建议 H.264 + AAC、720p、2~4 Mbps。<code>media\inserts\</code> 为空时，插播会退回内置的 8 秒安全须知画面。</div>
+  <div class="tip"><b>默认播放的就是 <code>media\\</code> 里的视频</b>：视频自带声音，浏览器用硬件解码，连续播放不卡。
+  只有 <code>media\\</code> 为空时，才会退回到内置测试信号。</div>
+  <div class="warn">内置测试信号是<b>图片序列</b>（600 张图，25 帧/秒），它<b>没有音轨</b>，只有每 5 秒一次的提示音——
+  所以听到的声音是断的，这是正常现象，不是故障。要听连续声音、看真实画面，请用 MP4。</div>
+  <div class="warn"><b>第一次打开终端会显示「缓冲中 x%」</b>：它在把 600 张画面（约 7 MB）缓存到本地，缓存完自动开始。
+  这样播放期间不再依赖网络，多台设备也不会互相抢带宽而卡顿。之后重新打开会直接用浏览器缓存，几乎瞬间开始。</div>
+
+  <h2>7. 目录结构</h2>
+  <pre>prototype\
+'├─ 启动服务.bat      启动服务（窗口别关）
+├─ 停止服务.bat      停止正在运行的服务
+├─ 重启服务.bat      停止并重新启动
+├─ 修复防火墙-允许node.bat  Windows 阻止 node.exe 时用'
+├─ 检查状态.bat      看平板该用哪个地址、服务是否在跑
+├─ 放行防火墙.bat    只放行 TCP 8123（仅本网段）
+├─ 撤销防火墙放行.bat  演示后收回端口放行
+├─ server.js         服务端：时钟基准、媒体库、控制面、统计、报告
+├─ public\           终端页面、控制台页面、样式
+├─ fallback\         内置测试信号（600 帧节目 + 200 帧安全须知）
+├─ media\            放你自己的 MP4
+├─ tools\            测试信号生成、协议自检、地址查询
+├─ 截图\             界面截图
+└─ README.md         技术说明（架构、接口、原理）</pre>
+
+  <h2>8. 关键指标</h2>
+  <table>
+    <tr><th>指标</th><th>目标</th><th>本原型实现</th></tr>
+    <tr><td>终端间同步误差 ε</td><td>≤ ±20 ms</td><td>自检（3 个虚拟终端）实测 0~2 ms</td></tr>
+    <tr><td>「收到就播」对照</td><td>—</td><td>同样条件下 110~190 ms，说明差异确实来自调度方式</td></tr>
+    <tr><td>对齐粒度</td><td>—</td><td>帧序列 25 fps（40 ms/帧）；MP4 用 currentTime 连续对齐</td></tr>
+    <tr><td>时钟同步残差</td><td>≤ 1 ms</td><td>局域网实测往返 1~2 ms</td></tr>
+  </table>
+
+  <h2>9. 常见问题</h2>
+  <table>
+    <tr><th>现象</th><th>处理</th></tr>
+    <tr><td>本机 127.0.0.1 打不开</td><td>服务没启动：双击 <code>启动服务.bat</code>，看窗口是否报错</td></tr>
+    <tr><td>平板打不开</td><td>先跑 <code>检查状态.bat</code>：确认用对了地址（192.168 / 10.x）、同一网络、已放行防火墙</td></tr>
+    <tr><td><b>换了所有网络都连不上</b></td><td>双击 <code>修复防火墙-允许node.bat</code>：Windows 可能给 node.exe 建了“阻止”规则（公用网络下生效，优先级高于端口放行）</td></tr>
+    <tr><td>没有声音</td><td>浏览器限制自动播放：点一下 <b>🔊 声音</b></td></tr>
+    <tr><td>MP4 黑屏</td><td>编码不支持，改用 H.264 + AAC 的 MP4</td></tr>
+    <tr><td>播放卡</td><td>码率过高，降到 2~4 Mbps；或改用 720p</td></tr>
+    <tr><td>提示端口被占用</td><td>已经有一个服务在跑，直接用那个，不要重复启动</td></tr>
+  </table>
+
+  <p class="muted" style="margin-top:28px">本页可离线打开，不需要服务运行。</p>
+</div>
+</body>
+</html>

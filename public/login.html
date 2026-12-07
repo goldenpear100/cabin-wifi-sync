@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="icon" href="data:," /><title>接入 · 客舱音视频同步播放</title>
+<link rel="stylesheet" href="/style.css" />
+<style>
+  .loginWrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+  .card { width: 360px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 28px; }
+  .card h1 { font-size: 18px; margin-bottom: 6px; }
+  .card p { font-size: 13px; color: var(--muted); margin-bottom: 18px; }
+  .card input {
+    width: 100%; padding: 12px 14px; border-radius: 10px; font-size: 16px;
+    border: 1px solid var(--line); background: var(--panel2); color: var(--text);
+    letter-spacing: 4px; text-align: center;
+  }
+  .card button { width: 100%; margin-top: 14px; }
+  .err { color: var(--red); font-size: 13px; margin-top: 10px; height: 18px; }
+</style>
+</head>
+<body>
+  <div class="loginWrap">
+    <form class="card" id="form">
+      <h1>客舱音视频同步播放</h1>
+      <p>请输入接入码（由服务端启动时提供）</p>
+      <input id="code" autocomplete="off" inputmode="numeric" maxlength="12" placeholder="接入码" />
+      <button class="btn primary" type="submit">进入</button>
+      <div class="err" id="err"></div>
+    </form>
+  </div>
+  <script>
+    const f = document.getElementById("form");
+    f.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const code = document.getElementById("code").value.trim();
+      const r = await fetch("/api/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code }),
+      }).then((x) => x.json()).catch(() => ({ ok: false }));
+      if (r.ok) location.href = "/";
+      else document.getElementById("err").textContent = r.error || "接入码错误";
+    });
+  </script>
+</body>
+</html>

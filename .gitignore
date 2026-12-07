@@ -1,0 +1,8 @@
+﻿logs/
+__pycache__/
+*.pyc
+Thumbs.db
+.DS_Store
+desktop.ini
+node_modules/
+config.local.json
