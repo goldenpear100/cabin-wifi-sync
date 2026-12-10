@@ -126,7 +126,6 @@
 '├─ 启动服务.bat      启动服务（窗口别关）
 ├─ 停止服务.bat      停止正在运行的服务
 ├─ 重启服务.bat      停止并重新启动
-├─ 修复防火墙-允许node.bat  Windows 阻止 node.exe 时用'
 ├─ 检查状态.bat      看平板该用哪个地址、服务是否在跑
 ├─ 放行防火墙.bat    只放行 TCP 8123（仅本网段）
 ├─ 撤销防火墙放行.bat  演示后收回端口放行
@@ -152,7 +151,7 @@
     <tr><th>现象</th><th>处理</th></tr>
     <tr><td>本机 127.0.0.1 打不开</td><td>服务没启动：双击 <code>启动服务.bat</code>，看窗口是否报错</td></tr>
     <tr><td>平板打不开</td><td>先跑 <code>检查状态.bat</code>：确认用对了地址（192.168 / 10.x）、同一网络、已放行防火墙</td></tr>
-    <tr><td><b>换了所有网络都连不上</b></td><td>双击 <code>修复防火墙-允许node.bat</code>：Windows 可能给 node.exe 建了“阻止”规则（公用网络下生效，优先级高于端口放行）</td></tr>
+    <tr><td><b>换了所有网络都连不上</b></td><td>Windows 可能给 node.exe 建了“阻止”规则（公用网络下生效，优先级高于端口放行）：在“高级安全 Windows Defender 防火墙 → 入站规则”里删掉 node 的 Block 规则</td></tr>
     <tr><td>没有声音</td><td>浏览器限制自动播放：点一下 <b>🔊 声音</b></td></tr>
     <tr><td>MP4 黑屏</td><td>编码不支持，改用 H.264 + AAC 的 MP4</td></tr>
     <tr><td>播放卡</td><td>码率过高，降到 2~4 Mbps；或改用 720p</td></tr>

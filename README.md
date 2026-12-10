@@ -46,7 +46,6 @@ prototype/
 '├─ 启动服务.bat           启动（窗口别关）
 ├─ 停止服务.bat           停止占用 8123 的进程
 ├─ 重启服务.bat           停止 + 重新启动
-├─ 修复防火墙-允许node.bat  清除 node.exe 的防火墙阻止规则'
 ├─ 检查状态.bat           地址与服务状态
 ├─ 放行防火墙.bat         只放行 TCP 8123（仅本网段）
 ├─ 撤销防火墙放行.bat      撤销上面那条规则
@@ -194,7 +193,7 @@ Get-NetFirewallRule | Where-Object { $_.DisplayName -match "node" } |
 ```
 
 出现 `Action = Block`、`Profile = Public` 时，**阻止规则优先于端口放行**，所有 8123 的入站规则都会失效。
-双击 `修复防火墙-允许node.bat` 可一键删除阻止规则并改为允许（只影响 node.exe）。
+处理方式：在“高级安全 Windows Defender 防火墙 → 入站规则”里删除这些 Block 规则，或执行：`Get-NetFirewallRule | Where-Object { $_.DisplayName -match "node" -and $_.Action -eq "Block" } | Remove-NetFirewallRule`
 
 ## 八、已知限制
 
