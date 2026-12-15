@@ -639,6 +639,7 @@ setInterval(() => {
       skew: S.skew,
       start: S.t0,
       mediaTime: S.mediaTime,
+      duration: S.program && S.program.kind === "file" ? (isFinite(video.duration) ? video.duration : 0) : (S.program ? S.program.duration : 0),
       at: masterNow(),
       mode: S.mode,
       delay: S.extraDelay,
