@@ -527,15 +527,7 @@ function renderProgram(now, p) {
     if (err > dur * 500) err -= dur * 1000; // 循环回绕
     if (err < -dur * 500) err += dur * 1000;
 
-    // 缓冲/加载/定位中：先不纠偏。此时 seek 会打断加载，越纠越卡
-    if (video.readyState < 3 || video.seeking) {
-      if (!video.classList.contains("show")) video.classList.add("show");
-      S.mediaTime = cur;
-      S.skew = -err;
-      return;
-    }
-
-    // 刚起播的前 1.2 秒也不跳，给播放器一点启动时间
+    // 刚起播的前 1.2 秒不跳，给播放器一点启动时间
     if (now < (V.guardUntil || 0)) {
       if (!video.classList.contains("show")) video.classList.add("show");
       S.mediaTime = cur;
@@ -549,11 +541,14 @@ function renderProgram(now, p) {
       const absErr = Math.abs(err);
       if (absErr > 350 && now - (V.lastSeek || 0) > 1500) {
         // 偏差较大：直接跳到正确位置（1.5 秒内最多一次）
-        V.lastSeek = now;
-        V.nextAt = now + 500; // 跳完等它稳定一下再评估
-        video.currentTime = target;
-        video.playbackRate = 1;
-        V.lastRate = 1;
+        // 只在数据足够、且不在跳转中时才跳，避免跳转本身打断缓冲
+        if (video.readyState >= 3 && !video.seeking) {
+          V.lastSeek = now;
+          V.nextAt = now + 500;
+          video.currentTime = target;
+          video.playbackRate = 1;
+          V.lastRate = 1;
+        }
       } else if (absErr > 60) {
         // 中等偏差：按偏差大小调速，最多 ±5%，尽快追平
         const rate = 1 - Math.max(-0.05, Math.min(0.05, err * 0.00025));
