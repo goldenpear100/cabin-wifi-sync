@@ -37,7 +37,9 @@ async function syncOnce() {
   clock.samples.push({ mid: (t1 + t4) / 2, theta, rtt });
   while (clock.samples.length > 40) clock.samples.shift();
 
-  const good = clock.samples.filter((s) => s.rtt < Math.max(0.8, clock.samples[0].rtt * 3 + 0.6));
+  // 用“往返延迟最低”的样本来估计时钟：误差上限约为最小 RTT 的一半
+  const minRtt = Math.min(...clock.samples.map((s) => s.rtt));
+  const good = clock.samples.filter((s) => s.rtt <= Math.max(1, minRtt * 1.8 + 0.8));
   const span = good.length ? good[good.length - 1].mid - good[0].mid : 0;
   if (good.length >= 6 && span > 4000) {
     const n = good.length, origin = good[0].mid;
@@ -52,9 +54,10 @@ async function syncOnce() {
     clock.refMaster = last.mid + good[0].theta + (my - b * mx) + b * (last.mid - origin);
     clock.refPerf = last.mid;
   } else {
-    const last = clock.samples[clock.samples.length - 1];
-    clock.refMaster = last.mid + last.theta;
-    clock.refPerf = last.mid;
+    // 样本还不够做回归时，用 RTT 最小（最可靠）的那次估计，避免被抖动样本带偏
+    const best = clock.samples.reduce((a, b) => (b.rtt < a.rtt ? b : a));
+    clock.refMaster = best.mid + best.theta;
+    clock.refPerf = best.mid;
   }
   if (clock.samples.length >= 3) $("dot").classList.add("ok");
 }
@@ -488,18 +491,19 @@ function renderProgram(now, p) {
     if (err > dur * 500) err -= dur * 1000; // 循环回绕
     if (err < -dur * 500) err += dur * 1000;
 
-    // 每 250 ms 才评估一次，避免每帧都改速率
+    // 每 250 ms 评估一次，按偏差分档纠偏：小偏差不动、中等偏差调速追、大偏差直接对齐
     if (now >= (V.nextAt || 0)) {
-      V.nextAt = now + 400;                       // 每 400 ms 评估一次，减少干预
-      if (Math.abs(err) > 800 && now - (V.lastSeek || 0) > 3000) {
-        // 偏差很大：跳一次，且 3 秒内不再跳
+      V.nextAt = now + 250;
+      const absErr = Math.abs(err);
+      if (absErr > 350 && now - (V.lastSeek || 0) > 1500) {
+        // 偏差较大：直接跳到正确位置（1.5 秒内最多一次）
         V.lastSeek = now;
         video.currentTime = target;
         video.playbackRate = 1;
         V.lastRate = 1;
-      } else if (Math.abs(err) > 80) {
-        // 小偏差：最多 ±1.5% 的速率，死区 80 ms 内不动作
-        const rate = 1 - Math.max(-0.015, Math.min(0.015, err * 0.0002));
+      } else if (absErr > 60) {
+        // 中等偏差：按偏差大小调速，最多 ±5%，尽快追平
+        const rate = 1 - Math.max(-0.05, Math.min(0.05, err * 0.00025));
         if (Math.abs(rate - (V.lastRate || 1)) > 0.004) {
           video.playbackRate = rate;
           V.lastRate = rate;
