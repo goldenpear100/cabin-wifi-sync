@@ -196,29 +196,37 @@ $("autoDemo").addEventListener("click", async () => {
     return;
   }
   btn.disabled = true;
-  btn.textContent = "演示中…";
 
-  jit.value = 400;
-  $("jitterVal").textContent = "400";
-  await post({ type: "jitter", jitter: 400 });
-  await post({ type: "mode", mode: "immediate" });
-  document.querySelector('input[value="immediate"]').checked = true;
-  await sleep(300);
-  await post({ type: "play" });
-  const a = await sample(8);
-  addLog("① 抖动 400 ms + 收到就播", a, a.peak > 40 ? "✗ 明显失步" : "同步（网络恰好不抖）");
+  // 每次演示都重新开始：清掉上一轮结果，避免看起来停在旧结果上
+  const tb = $("logBody");
+  tb.innerHTML = `<tr><td colspan="3" class="empty">演示进行中，结果会逐步追加在这里…</td></tr>`;
 
-  await post({ type: "mode", mode: "scheduled" });
-  document.querySelector('input[value="scheduled"]').checked = true;
-  await sleep(300);
-  await post({ type: "play" });
-  const b = await sample(9);
-  addLog("② 同样的抖动 + 到点才播", b, b.peak <= 40 ? "✓ 同帧显示" : "仍有偏差，检查窗口是否被最小化");
+  try {
+    btn.textContent = "演示中… ① 收到就播";
+    jit.value = 400;
+    $("jitterVal").textContent = "400";
+    await post({ type: "jitter", jitter: 400 });
+    await post({ type: "mode", mode: "immediate" });
+    document.querySelector('input[value="immediate"]').checked = true;
+    await sleep(300);
+    await post({ type: "play" });
+    const a = await sample(8);
+    addLog("① 抖动 400 ms + 收到就播", a, a.peak > 40 ? "✗ 明显失步" : "同步（网络恰好不抖）");
 
-  await post({ type: "jitter", jitter: 0 });
-  jit.value = 0;
-  $("jitterVal").textContent = "0";
-
-  btn.disabled = false;
-  btn.textContent = "▶ 再演示一次";
+    btn.textContent = "演示中… ② 到点才播";
+    await post({ type: "mode", mode: "scheduled" });
+    document.querySelector('input[value="scheduled"]').checked = true;
+    await sleep(300);
+    await post({ type: "play" });
+    const b = await sample(9);
+    addLog("② 同样的抖动 + 到点才播", b, b.peak <= 40 ? "✓ 同帧显示" : "仍有偏差，检查窗口是否被最小化");
+  } catch (e) {
+    tb.innerHTML = `<tr><td colspan="3" class="empty">演示出错：${escapeHtml((e && e.message) || e)}（检查服务是否还在运行）</td></tr>`;
+  } finally {
+    await post({ type: "jitter", jitter: 0 }).catch(() => {});
+    jit.value = 0;
+    $("jitterVal").textContent = "0";
+    btn.disabled = false;
+    btn.textContent = "▶ 再演示一次";
+  }
 });
