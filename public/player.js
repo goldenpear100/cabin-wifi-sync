@@ -244,7 +244,7 @@ function prepareProgram(p) {
       video.src = p.src;
       video.loop = true;
       video.muted = !audio.on;
-      playVideo();
+      video.play().catch(() => {});
     }
   } else {
     video.classList.remove("show");
@@ -263,23 +263,6 @@ function prepareProgram(p) {
 
 /* ------------------------- 4. 音频 ------------------------- */
 const audio = { ctx: null, on: true, lastBeep: -1, lastTick: -1, duck: false }; // 默认开启声音
-let audioBlocked = false; // 浏览器拦截了“带声音自动播放”
-
-// 播放视频；若被浏览器拦截（NotAllowedError），先静音播起来，并提示用户点一下开启声音
-function playVideo() {
-  if (!video.paused) return;
-  const pr = video.play();
-  if (!pr || !pr.catch) return;
-  pr.catch((e) => {
-    if (e && e.name === "NotAllowedError" && audio.on) {
-      audioBlocked = true;
-      video.muted = true;
-      setSound(false);
-      showHint("浏览器限制了有声自动播放：点一下屏幕或 🔊 开启声音");
-      video.play().catch(() => {});
-    }
-  });
-}
 
 // 全屏 / 沉浸模式（手机、iPad 演示用）
 const body = document.body;
@@ -311,24 +294,16 @@ function setSound(on) {
 
 $("sound").addEventListener("click", async () => {
   await ensureAudioCtx();
-  const wasBlocked = audioBlocked;
-  audioBlocked = false;
   setSound(!audio.on);            // 关 → 开 → 关 …
-  if (wasBlocked && audio.on) hideHint();
-  if (audio.on && video.src && video.paused && S.status === "playing") playVideo();
+  if (audio.on && video.src && video.paused && S.status === "playing") video.play().catch(() => {});
 });
 
 // 首次点击页面任意位置时，解除浏览器自动播放限制（但不会主动播任何广播内容）
 addEventListener("pointerdown", async () => {
   await ensureAudioCtx();
-  if (audioBlocked) {
-    audioBlocked = false;
-    setSound(true);
-    hideHint();
-  }
   video.muted = !audio.on;
   video2.muted = !audio.on;
-  if (audio.on && video.src && video.paused && S.status === "playing") playVideo();
+  if (audio.on && video.src && video.paused && S.status === "playing") video.play().catch(() => {});
 }, { once: true });
 
 const toAudioTime = (m) => audio.ctx.currentTime + (m - masterNow()) / 1000;
@@ -390,11 +365,6 @@ function loop(ts) {
   if (S.status === "buffering" && S.t0 != null && now >= S.t0) {
     S.status = "playing";
     hideHint();
-    // 起播瞬间给播放器 1.2 秒启动时间：期间不做跳转/纠偏，避免“越纠越卡”
-    V.guardUntil = now + 1200;
-    V.nextAt = 0;
-    V.lastSeek = 0;
-    V.lastRate = 1;
   }
 
   // 插播 / 广播 判定
@@ -512,14 +482,8 @@ function renderProgram(now, p) {
     // MP4：以视频自身时钟为准，低频、小幅度纠偏（避免频繁 seek 和速率抖动）
     const dur = video.duration || p.duration || 0;
     if (!dur) return;
-    if (video.paused && video.readyState >= 2) playVideo();
+    if (video.paused && video.readyState >= 2) video.play().catch(() => {});
     if (video.readyState < 2) return;
-    // 浏览器拦截了带声音的自动播放：视频处于暂停，先别纠偏，等用户点一下
-    if (video.paused) {
-      S.mediaTime = video.currentTime;
-      S.skew = 0;
-      return;
-    }
 
     const target = t % dur;
     const cur = video.currentTime;
@@ -527,28 +491,16 @@ function renderProgram(now, p) {
     if (err > dur * 500) err -= dur * 1000; // 循环回绕
     if (err < -dur * 500) err += dur * 1000;
 
-    // 刚起播的前 1.2 秒不跳，给播放器一点启动时间
-    if (now < (V.guardUntil || 0)) {
-      if (!video.classList.contains("show")) video.classList.add("show");
-      S.mediaTime = cur;
-      S.skew = -err;
-      return;
-    }
-
     // 每 250 ms 评估一次，按偏差分档纠偏：小偏差不动、中等偏差调速追、大偏差直接对齐
     if (now >= (V.nextAt || 0)) {
       V.nextAt = now + 250;
       const absErr = Math.abs(err);
       if (absErr > 350 && now - (V.lastSeek || 0) > 1500) {
         // 偏差较大：直接跳到正确位置（1.5 秒内最多一次）
-        // 只在数据足够、且不在跳转中时才跳，避免跳转本身打断缓冲
-        if (video.readyState >= 3 && !video.seeking) {
-          V.lastSeek = now;
-          V.nextAt = now + 500;
-          video.currentTime = target;
-          video.playbackRate = 1;
-          V.lastRate = 1;
-        }
+        V.lastSeek = now;
+        video.currentTime = target;
+        video.playbackRate = 1;
+        V.lastRate = 1;
       } else if (absErr > 60) {
         // 中等偏差：按偏差大小调速，最多 ±5%，尽快追平
         const rate = 1 - Math.max(-0.05, Math.min(0.05, err * 0.00025));
@@ -687,7 +639,6 @@ setInterval(() => {
       skew: S.skew,
       start: S.t0,
       mediaTime: S.mediaTime,
-      duration: S.program && S.program.kind === "file" ? (isFinite(video.duration) ? video.duration : 0) : (S.program ? S.program.duration : 0),
       at: masterNow(),
       mode: S.mode,
       delay: S.extraDelay,

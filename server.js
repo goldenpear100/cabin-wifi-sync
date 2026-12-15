@@ -297,15 +297,12 @@ function snapshot() {
   if (sess.insert && !sess.insert.media && now >= sess.insert.t0 + sess.insert.dur && sess.status === "insert") {
     sess.status = sess.t0 ? "playing" : "idle";
   }
-  const live = list.filter((c) => c.age < 3000 && typeof c.mediaTime === "number");
-  // 空闲终端的 mediaTime 是冻结的，不能参与同步误差计算（否则会把 ε 算成几千毫秒）
-  const active = live.filter((c) => c.status !== "idle");
-  const sameState = active.length > 1 && active.every((c) => c.status === active[0].status);
+  const active = list.filter((c) => c.age < 3000 && typeof c.mediaTime === "number");
   // 终端间误差 ε：以“同一时刻各终端显示的媒体时间”为准。
   // 各终端上报时刻不同，先按“媒体时间随墙上时间 1:1 前进”外推到当前时刻。
   const dur = (sess.program && sess.program.duration) || 0;
   let eps = 0;
-  if (sameState) {
+  if (active.length > 1) {
     const proj = active.map((c) => c.mediaTime + (c.at ? (now - c.at) / 1000 : 0));
     const base = proj[0];
     const vals = proj.map((v) => {
@@ -325,7 +322,7 @@ function snapshot() {
     insertLibrary,
     clients: list,
     eps,
-    activeCount: live.length,
+    activeCount: active.length,
     history: history.slice(-150),
   };
 }
@@ -533,12 +530,6 @@ async function handle(req, res) {
       });
       if (history.length) samples.push({ t: nowMs(), id, skew: b.skew, start: b.start });
       if (samples.length > 20000) samples.splice(0, 5000);
-      // 视频真实时长由客户端上报（服务端读不到 MP4 元数据）；有了时长，ε 才能在循环点正确回绕
-      if (b.duration > 0 && sess.program && sess.program.kind === "file" && !(sess.program.duration > 0)) {
-        sess.program.duration = Number(b.duration);
-        const m = library.find((x) => x.id === sess.programId);
-        if (m) m.duration = Number(b.duration);
-      }
     }
     return sendJSON(res, { ok: true });
   }
