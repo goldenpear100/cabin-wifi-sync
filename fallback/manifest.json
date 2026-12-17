@@ -1,0 +1,20 @@
+{
+  "kind": "frames",
+  "title": "内置同步测试信号",
+  "program": {
+    "fps": 25,
+    "count": 600,
+    "duration": 24,
+    "dir": "/fallback/program",
+    "w": 480,
+    "h": 270
+  },
+  "insert": {
+    "fps": 25,
+    "count": 200,
+    "duration": 8,
+    "dir": "/fallback/insert"
+  },
+  "beepEverySec": 5,
+  "note": "每 5 s 白闪 + 1 kHz 提示音；用多个窗口对比时间码即可判断同步。"
+}

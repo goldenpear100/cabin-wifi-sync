@@ -1,0 +1,74 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { coordinator } = require("../alignment");
+function setup() {
+  const members = ["A","B"];
+  const s = { program: { id: "p", duration: 0 }, programId: "p", seq: 1 };
+  const a = coordinator(s, () => members.slice(), () => {});
+  Object.assign(s, { aligned: true, loop: 1 });
+  a.prepare("start", 0, 100);
+  const ready = (id, now, seq = s.pending.seq, pos = 0) =>
+    a.acknowledge({ id, seq, programId: "p", duration: 13, pos, ready: true }, now);
+  return { members, s, a, ready };
+}
+test("准备中加入、撤销回执、重复起播、旧回执和新循环", () => {
+  const { members, s, a, ready } = setup();
+  ready("A", 110);
+  members.push("C");
+  ready("B", 120);
+  a.tick(125);
+  assert.equal(s.t0, 0);
+  s.seq++;
+  a.prepare("start", 0, 130);
+  assert.equal(ready("C", 140, 1), false);
+  assert.equal(ready("C", 140, 2, 3), false);
+  for (const id of members) ready(id, 150);
+  a.acknowledge({ id:"B", seq:2, programId:"p", ready:false }, 155);
+  a.tick(160);
+  assert.equal(s.t0, 0);
+  ready("B", 170);
+  a.tick(180);
+  assert.equal(s.t0, 1980);
+  a.sample({eps:12, measuredCount:3, measuredIds:["A","B","D"]});
+  assert.equal(a.rounds[0].peak, null);
+  a.sample({eps:18, measuredCount:3, measuredIds:["A","B","C"]});
+  assert.equal(a.rounds[0].peak, 18);
+  assert.equal(s.program.duration, 13);
+  a.tick(14979);
+  assert.equal(s.loop, 1);
+  a.tick(14980);
+  assert.equal(s.loop, 2);
+  assert.equal(s.t0, 0);
+  ready("B", 15000);
+  a.tick(16279);
+  assert.equal(s.t0, 0);
+  a.tick(16280);
+  assert.deepEqual(s.notReady, ["A","C"]);
+  assert.equal(s.t0 - 14980, 1750);
+  const late = {late:true,id:"C",seq:s.release.seq,programId:"p",ready:true,duration:13,pos:0};
+  assert.equal(a.acknowledge(late, 17000), true);
+  assert.equal(a.acknowledge({...late,seq:1}, 17001), false);
+  assert.equal(s.t0, 16730);
+});
+test("无人就绪时取消，不假播", () => {
+  const {a,s} = setup();
+  a.tick(8100);
+  assert.equal(s.t0, 0);
+  assert.equal(s.status, "idle");
+  assert.deepEqual(s.notReady, ["A","B"]);
+});
+test("恢复用剩余时长计算下一轮，插播期间不抢先回绕", () => {
+  const {members,a,s,ready} = setup();
+  a.prepare("resume", 10, 200);
+  for (const id of members) ready(id, 300, 1, 10);
+  a.tick(300);
+  assert.equal(s.pos, 10);
+  a.tick(3899);
+  assert.equal(s.loop, 1);
+  s.insert = {t0: 3800};
+  a.tick(5000);
+  assert.equal(s.loop, 1);
+  s.insert = null;
+  a.tick(5100);
+  assert.equal(s.loop, 2);
+});
